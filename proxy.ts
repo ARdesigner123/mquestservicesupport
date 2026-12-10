@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { isStaffEmail } from "@/lib/roles";
 
 // Runs before every page: adds a per-request CSP nonce + security headers and
 // keeps non-staff out of /staff (each staff page and action checks again).
@@ -9,7 +8,8 @@ export const proxy = auth((req) => {
 
   if (pathname.startsWith("/staff") && pathname !== "/staff/login") {
     const email = req.auth?.user?.email;
-    if (!email || !isStaffEmail(email)) {
+    const isStaff = (req.auth?.user as { role?: string } | undefined)?.role === "staff";
+    if (!email || !isStaff) {
       const url = new URL("/staff/login", req.nextUrl.origin);
       url.searchParams.set("next", pathname);
       if (email) url.searchParams.set("error", "NotStaff");

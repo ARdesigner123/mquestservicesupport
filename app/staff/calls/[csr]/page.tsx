@@ -46,16 +46,19 @@ export default async function CallPage({ params }: { params: Promise<{ csr: stri
 
   return (
     <StaffShell user={user} active="/staff">
-      <main className="mx-auto max-w-[1400px] px-5 py-8 sm:px-8">
+      <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-8 sm:py-8">
         <Link href="/staff" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-navy-900"><Icon.ArrowLeft size={16} /> All service calls</Link>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-mono text-3xl font-semibold text-navy-900">CSR {call.csr_no}</h1>
+              <h1 className="font-mono text-2xl font-semibold text-navy-900 sm:text-3xl">CSR {call.csr_no}</h1>
               <StatusBadge status={call.status} />
               {call.system_down && call.status !== "Completed" && <span className="rounded bg-red-100 px-2 py-1 text-xs font-bold text-red-700">SYSTEM DOWN</span>}
             </div>
             <p className="mt-1 text-slate-600">{call.org_name} · reported {when}</p>
+            <Link href={`/staff/templates?q=${encodeURIComponent(call.email)}`} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:underline">
+              <Icon.History size={15} /> View this customer&apos;s saved template
+            </Link>
           </div>
         </div>
 
@@ -66,7 +69,7 @@ export default async function CallPage({ params }: { params: Promise<{ csr: stri
               <h2 className="font-display text-lg font-semibold">From the customer</h2>
               <dl className="mt-4 space-y-3 text-sm">
                 {rows.filter(([, v]) => v).map(([k, v]) => (
-                  <div key={k} className="grid grid-cols-[120px_1fr] gap-3">
+                  <div key={k} className="grid grid-cols-[minmax(96px,120px)_1fr] gap-3">
                     <dt className="text-slate-500">{k}</dt>
                     <dd className="whitespace-pre-wrap break-words font-medium text-slate-900">{v}</dd>
                   </div>

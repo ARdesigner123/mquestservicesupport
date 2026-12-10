@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/auth";
-import { exportRows, allCustomers } from "@/lib/data";
+import { exportRows, allCustomers, listTemplates } from "@/lib/data";
 import { buildXlsx } from "@/lib/xlsx";
 import { audit } from "@/lib/security";
 
@@ -11,7 +11,7 @@ export async function GET() {
   const user = await currentUser();
   if (!user || user.role !== "staff") return new NextResponse("Not authorised", { status: 401 });
 
-  const [rows, customers] = await Promise.all([exportRows(), allCustomers()]);
+  const [rows, customers, templates] = await Promise.all([exportRows(), allCustomers(), listTemplates()]);
   const sg = (d: Date | null) => (d ? d.toLocaleString("en-SG", { timeZone: "Asia/Singapore", hour12: false }) : "");
 
   const calls = {
@@ -43,7 +43,16 @@ export async function GET() {
     rows: customers.map((c) => [c.name, c.address, c.unit_no, c.postal_code, c.site, c.department, c.contact_person, c.contact_phone, c.contract_type, c.response_hours]),
   };
 
-  const file = buildXlsx([calls, reports, cust]);
+  const tmpl = {
+    name: "Customer Templates",
+    header: ["Customer Email", "Organisation", "Address", "Site", "Department", "Contact Person", "Contact Number", "Preferred Contact",
+      "Last System", "Last Equipment", "Last Equipment Location", "Requests Submitted", "Open Requests", "Latest CSR No", "First Submitted", "Last Updated"],
+    widths: [30, 36, 40, 26, 20, 20, 16, 12, 16, 14, 24, 10, 10, 12, 20, 20],
+    rows: templates.map((t) => [t.email, t.org_name, t.address, t.site, t.department, t.contact_person, t.contact_phone, t.contact_method,
+      t.last_system, t.last_equipment, t.last_location, t.submissions, t.open_calls, t.last_csr ?? "", sg(t.created_at), sg(t.updated_at)]),
+  };
+
+  const file = buildXlsx([calls, reports, tmpl, cust]);
   await audit(user.email, "export_xlsx", "", `${rows.length} calls`);
   const stamp = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
   return new NextResponse(Buffer.from(file), {

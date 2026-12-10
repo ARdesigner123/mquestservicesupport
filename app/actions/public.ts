@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@/auth";
+import { auth, currentUser } from "@/auth";
 import { q, pool } from "@/lib/db";
 import { rateLimit, clientIp, clean } from "@/lib/security";
 import { serviceCallSchema, trackSchema, firstError, csrRe, type ServiceCallInput } from "@/lib/validation";
@@ -45,6 +45,15 @@ export async function loadMyTemplate(): Promise<{ ok: true; template: Template |
   const email = session?.user?.email;
   if (!email) return { ok: false, error: "Please sign in with Google first." };
   return { ok: true, email, template: await profileFor(email) };
+}
+
+/** Staff logging a phone call: load any customer's saved template by email. */
+export async function staffLoadTemplate(emailRaw: string): Promise<{ ok: true; template: Template } | { ok: false; error: string }> {
+  const user = await currentUser();
+  if (user?.role !== "staff") return { ok: false, error: "Not authorised" };
+  const email = String(emailRaw ?? "").trim().toLowerCase().slice(0, 254);
+  const t = email ? await profileFor(email) : null;
+  return t ? { ok: true, template: t } : { ok: false, error: "No saved template for that email yet." };
 }
 
 /**

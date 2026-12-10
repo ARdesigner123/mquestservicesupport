@@ -49,7 +49,7 @@ export function FlowDiagram() {
         ))}
         <g transform="translate(200 160)">
           <rect x="-58" y="-18" width="116" height="36" rx="8" fill="#07111F" stroke="#1F3A5F" />
-          <text textAnchor="middle" y="5" fill="#22D3EE" fontSize="12" fontFamily="var(--font-jetbrains)" letterSpacing="1">CSR 202612-7</text>
+          <text textAnchor="middle" y="5" fill="#22D3EE" fontSize="12" fontFamily="var(--font-jetbrains)" letterSpacing="1">CSR NO. ISSUED</text>
         </g>
       </svg>
     </div>

@@ -9,8 +9,9 @@ A web app for MQuest's service requests:
 | `/track` | Customers | Status of a request (needs CSR No **and** email) |
 | `/staff` | MQuest staff | Dashboard: all calls, filters, search, summary numbers, most common faults |
 | `/staff/calls/[csr]` | MQuest staff | Assign engineer / status + Engineer Post-Service Report (auto parts list, rating, signature) |
+| `/staff/templates` | MQuest staff | Every customer's saved template (what they submitted last), searchable |
 | `/staff/customers` | MQuest staff | Edit the Customer List that drives auto-fill |
-| `/staff/export` | MQuest staff | Download everything as an Excel `.xlsx` (Service Calls, Post-Service Reports, Customers) |
+| `/staff/export` | MQuest staff | Download everything as an Excel `.xlsx` (Service Calls, Post-Service Reports, Customer Templates, Customers) |
 
 **Stack:** Next.js 16 (App Router) · Neon Postgres · Auth.js (Google sign-in) · Tailwind CSS 4 · hosted on Vercel. All free tiers.
 
@@ -25,7 +26,18 @@ npm run db:setup                # creates the tables + loads the 15 customers
 npm run dev                     # http://localhost:3000
 ```
 
-To try the staff area locally without Google, add `DEV_STAFF_LOGIN="true"` to `.env.local` and sign in with any email listed in `STAFF_EMAILS`. This shortcut is **ignored in production builds**.
+### Create a staff login (email + password)
+
+```bash
+npm run staff:add
+```
+
+It asks for the email, a name and a password (at least 10 characters; the password is hidden while you type).
+The password is saved in the database only as a salted **scrypt hash** – nobody, including you, can read it back.
+Because it is saved in your Neon database, the same login works on your computer **and** on the live Vercel site.
+Run it again with the same email to reset a password. To remove someone: `UPDATE staff_users SET active = false WHERE email = '...'` in the Neon SQL editor.
+
+Then click **Staff login** (top right of the home page).
 
 ## 2. Create the database (Neon)
 
@@ -48,7 +60,7 @@ Staff access is controlled by `STAFF_EMAILS` (comma separated) and/or `STAFF_DOM
 ## 4. Deploy to Vercel (HTTPS)
 
 1. <https://vercel.com/new> → import this GitHub repo (framework is detected automatically).
-2. **Settings → Environment Variables**: add `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `STAFF_EMAILS`, `STAFF_DOMAIN`. **Do not** add `DEV_STAFF_LOGIN`.
+2. **Settings → Environment Variables**: add `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `STAFF_EMAILS`, `STAFF_DOMAIN` (Google values are optional if you only use email + password).
 3. Deploy. Vercel gives the site a free TLS certificate, so it is served over **https://** and `http://` is redirected. The app also sends an HSTS header so browsers always use HTTPS.
 4. Tip: in Vercel → Integrations you can also add Neon directly, which fills in `DATABASE_URL` for you.
 
@@ -68,7 +80,8 @@ Asking for proof stops a stranger from typing someone else's email to see their 
 - **HTTPS only** (Vercel TLS) + `Strict-Transport-Security` (HSTS preload), `upgrade-insecure-requests`.
 - **Content-Security-Policy** with a fresh nonce per request (`proxy.ts`) – blocks injected scripts; `frame-ancestors 'none'` + `X-Frame-Options: DENY` stop click-jacking.
 - Other headers: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, no `X-Powered-By`.
-- **Staff area** requires a Google account whose email Google has verified **and** that is on the staff list. Checked in the proxy, on every page and again inside every server action / download. Sessions expire after 8 hours. Staff pages are `no-store` and `noindex`.
+- **Staff login**: email + password (salted scrypt hashes, constant-time compare, same response for unknown emails) – locked for 15 minutes after 5 wrong tries per account, 20 per network. Every sign-in and failed attempt is written to `audit_log`.
+- **Staff area** can also be opened with a Google account whose email Google has verified **and** that is on the staff list. Checked in the proxy, on every page and again inside every server action / download. Sessions expire after 8 hours. Staff pages are `no-store` and `noindex`.
 - **Input validation** with Zod on the server for every field (types, lengths, allowed choices, phone/email formats). Control characters stripped.
 - **SQL injection**: only parameterised queries (`$1, $2…`), never string-built SQL.
 - **CSRF**: Next.js Server Actions check the request origin; Auth.js uses CSRF tokens.

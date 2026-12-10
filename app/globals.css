@@ -106,6 +106,6 @@
   .schip {
     @apply inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 transition hover:border-slate-400;
   }
-  .schip[aria-pressed="true"] { @apply border-navy-800 bg-navy-800 text-white; }
+  .schip[aria-pressed="true"], .schip[aria-current="page"] { @apply border-navy-800 bg-navy-800 text-white; }
   .scard { @apply rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)]; }
 }

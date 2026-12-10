@@ -19,6 +19,46 @@ export async function publicCustomers() {
 }
 export type PublicCustomer = Awaited<ReturnType<typeof publicCustomers>>[number];
 
+/** Escapes % _ \ so a search term is matched literally in ILIKE. */
+function likePattern(term: string) {
+  return `%${term.replace(/[\\%_]/g, (m) => "\\" + m)}%`;
+}
+
+/** Real counts for the public home page. */
+export async function publicStats() {
+  const [r] = await q<{ total: number; completed: number; orgs: number }>(
+    `SELECT count(*)::int AS total,
+            count(*) FILTER (WHERE status = 'Completed')::int AS completed,
+            (SELECT count(*)::int FROM customers WHERE active) AS orgs
+       FROM service_calls`,
+  );
+  return r;
+}
+
+export type TemplateRow = {
+  email: string; customer_id: number | null; org_name: string; address: string; site: string; department: string;
+  contact_person: string; contact_phone: string; contact_method: string; last_system: string; last_equipment: string;
+  last_location: string; submissions: number; created_at: Date; updated_at: Date; last_csr: string | null; open_calls: number;
+};
+
+/** Every customer's saved template – the details they submitted most recently. */
+export async function listTemplates(search = "") {
+  const params: unknown[] = [];
+  let where = "";
+  if (search) {
+    params.push(likePattern(search));
+    where = `WHERE p.email ILIKE $1 OR p.org_name ILIKE $1 OR p.contact_person ILIKE $1 OR p.contact_phone ILIKE $1`;
+  }
+  return q<TemplateRow>(
+    `SELECT p.*,
+            (SELECT c.csr_no FROM service_calls c WHERE lower(c.email) = p.email ORDER BY c.created_at DESC LIMIT 1) AS last_csr,
+            (SELECT count(*)::int FROM service_calls c WHERE lower(c.email) = p.email AND c.status NOT IN ('Completed','Cancelled')) AS open_calls
+       FROM customer_profiles p ${where}
+      ORDER BY p.updated_at DESC LIMIT 500`,
+    params,
+  );
+}
+
 export async function allCustomers() {
   return q<CustomerRow>(`SELECT * FROM customers ORDER BY name`);
 }
@@ -37,8 +77,8 @@ export async function listCalls(opts: { search?: string; status?: string } = {})
   const params: unknown[] = [];
   const where: string[] = [];
   if (opts.search) {
-    params.push(`%${opts.search.replace(/[\\%_]/g, (m) => "\\" + m)}%`);
-    where.push(`(c.csr_no ILIKE $${params.length} OR c.org_name ILIKE $${params.length} OR c.fault ILIKE $${params.length} OR c.contact_person ILIKE $${params.length} OR c.system ILIKE $${params.length})`);
+    params.push(likePattern(opts.search));
+    where.push(`(c.csr_no ILIKE $${params.length} OR c.org_name ILIKE $${params.length} OR c.fault ILIKE $${params.length} OR c.contact_person ILIKE $${params.length} OR c.system ILIKE $${params.length} OR c.email ILIKE $${params.length})`);
   }
   if (opts.status === "Open") where.push(`c.status NOT IN ('Completed','Cancelled')`);
   else if (opts.status) {
@@ -84,7 +124,8 @@ export async function dashboardStats() {
        count(*) FILTER (WHERE system_down AND status NOT IN ('Completed','Cancelled'))::int AS down,
        count(*) FILTER (WHERE status = 'Pending spares')::int AS spares,
        count(*)::int AS total,
-       count(*) FILTER (WHERE created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Singapore'))::int AS month,
+       -- start of the current month in Singapore time (converted back to a real timestamp)
+       count(*) FILTER (WHERE created_at >= (date_trunc('month', now() AT TIME ZONE 'Asia/Singapore') AT TIME ZONE 'Asia/Singapore'))::int AS month,
        (SELECT round(avg(rating)::numeric, 1)::float FROM service_reports WHERE rating IS NOT NULL AND NOT is_draft) AS rating
      FROM service_calls`,
   );

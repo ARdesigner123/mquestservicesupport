@@ -1,24 +1,51 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { Icon } from "./icons";
+import { currentUser } from "@/auth";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  // Staff who are already signed in get a "Dashboard" button instead of "Staff login".
+  const user = await currentUser().catch(() => null);
+  const isStaff = user?.role === "staff";
+  const staffHref = isStaff ? "/staff" : "/staff/login";
+  const staffLabel = isStaff ? "Dashboard" : "Staff login";
+
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-navy-950/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
-        <Link href="/" aria-label="MQuest Service Support home" className="rounded-lg">
+    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-navy-950/85 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
+        <Link href="/" aria-label="MQuest Service Support home" className="shrink-0 rounded-lg">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="flex flex-wrap items-center gap-1 text-[15px]">
-          <Link href="/#systems" className="hidden rounded-lg px-3 py-2 text-steel-300 transition hover:text-white md:inline-block">Systems</Link>
-          <Link href="/track" className="rounded-lg px-3 py-2 text-steel-300 transition hover:text-white">Track request</Link>
-          <a href="tel:+6563772377" className="hidden items-center gap-2 rounded-lg px-3 py-2 text-steel-300 transition hover:text-white lg:inline-flex">
+
+        {/* Tablet & desktop */}
+        <nav aria-label="Main" className="hidden items-center gap-1 text-[15px] md:flex">
+          <Link href="/#systems" className="hidden rounded-lg px-3 py-2 text-steel-300 transition hover:text-white lg:inline-block">Systems</Link>
+          <Link href="/track" className="whitespace-nowrap rounded-lg px-3 py-2 text-steel-300 transition hover:text-white">Track request</Link>
+          <a href="tel:+6563772377" className="hidden items-center gap-2 rounded-lg px-3 py-2 text-steel-300 transition hover:text-white xl:inline-flex">
             <Icon.Phone size={16} /> 6377 2377
           </a>
-          <Link href="/service-call" className="btn-signal ml-1 !min-h-10 !rounded-lg !px-4 !py-2 text-[14px]">
+          <Link href={staffHref} className="btn-ghost ml-1 !min-h-10 whitespace-nowrap !rounded-lg !px-4 !py-2 text-[14px]">
+            <Icon.User size={16} /> {staffLabel}
+          </Link>
+          <Link href="/service-call" className="btn-signal ml-1 !min-h-10 whitespace-nowrap !rounded-lg !px-4 !py-2 text-[14px]">
             Request service <Icon.Arrow size={16} />
           </Link>
         </nav>
+
+        {/* Phone: menu button (works without JavaScript) */}
+        <details className="group relative md:hidden">
+          <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-lg border border-line text-white [&::-webkit-details-marker]:hidden" aria-label="Open menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="group-open:hidden"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="hidden group-open:block"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </summary>
+          <nav aria-label="Mobile" className="absolute right-0 top-[calc(100%+10px)] flex w-[min(86vw,320px)] flex-col gap-1 rounded-2xl border border-line bg-navy-900 p-3 shadow-2xl">
+            <Link href="/service-call" className="btn-signal w-full">Request service <Icon.Arrow size={16} /></Link>
+            <Link href={staffHref} className="btn-ghost w-full"><Icon.User size={16} /> {staffLabel}</Link>
+            <Link href="/track" className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-steel-200 hover:bg-white/5"><Icon.Search size={18} /> Track request</Link>
+            <Link href="/#systems" className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-steel-200 hover:bg-white/5"><Icon.Grid size={18} /> Systems</Link>
+            <a href="tel:+6563772377" className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-steel-200 hover:bg-white/5"><Icon.Phone size={18} /> Call 6377 2377</a>
+          </nav>
+        </details>
       </div>
     </header>
   );

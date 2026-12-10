@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { submitServiceCall, loadMyTemplate, loadTemplateByCsr, type Template } from "@/app/actions/public";
+import { submitServiceCall, loadMyTemplate, loadTemplateByCsr, staffLoadTemplate, type Template } from "@/app/actions/public";
 import { customerGoogleSignIn, customerSignOut } from "@/app/actions/auth";
 import { CONTACT_METHODS, EQUIPMENT, SERVICE_TYPES, SYSTEMS, URGENCY, faultsFor } from "@/lib/catalog";
 import type { PublicCustomer } from "@/lib/data";
 import { Icon, SYSTEM_ICON } from "./icons";
 
-type Props = { customers: PublicCustomer[]; sessionEmail: string | null; googleEnabled: boolean };
+type Props = { customers: PublicCustomer[]; sessionEmail: string | null; staffEmail?: string | null; googleEnabled: boolean };
 
 const OTHER = -1;
 const TYPE_ICON = { wrench: Icon.Wrench, plug: Icon.Plug, gauge: Icon.Gauge, spark: Icon.Spark } as const;
@@ -21,7 +21,7 @@ const SECTIONS = [
   { id: "s-submit", n: "04", t: "Review & send" },
 ];
 
-export function ServiceCallForm({ customers, sessionEmail, googleEnabled }: Props) {
+export function ServiceCallForm({ customers, sessionEmail, staffEmail = null, googleEnabled }: Props) {
   const [email, setEmail] = useState(sessionEmail ?? "");
   const [contactMethod, setContactMethod] = useState<string>("Phone");
   const [customerId, setCustomerId] = useState<number | null>(null);
@@ -116,7 +116,7 @@ export function ServiceCallForm({ customers, sessionEmail, googleEnabled }: Prop
     e.preventDefault();
     setRcMsg("");
     startRc(async () => {
-      const r = await loadTemplateByCsr(rcEmail, rcCsr);
+      const r = staffEmail ? await staffLoadTemplate(rcEmail) : await loadTemplateByCsr(rcEmail, rcCsr);
       if (r.ok) {
         applyTemplate(r.template);
         setShowCsrLoad(false);
@@ -162,16 +162,16 @@ export function ServiceCallForm({ customers, sessionEmail, googleEnabled }: Prop
   const errFor = (f: string) => (error?.field === f ? error.message : "");
 
   return (
-    <div className="relative mx-auto max-w-7xl px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
+    <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-8 sm:pt-14">
       <div className="max-w-3xl">
         <span className="tag text-signal">Service call · CSR form</span>
-        <h1 className="mt-3 font-display text-4xl font-bold tracking-tight sm:text-5xl">Tell us what you need</h1>
-        <p className="mt-4 text-lg text-steel-300">Takes about 2 minutes. Fields marked <span className="text-signal">*</span> are required.</p>
+        <h1 className="mt-3 font-display text-[34px] font-bold leading-tight tracking-tight sm:text-5xl">Tell us what you need</h1>
+        <p className="mt-4 text-lg text-steel-300">Only a few details are needed. Fields marked <span className="text-signal">*</span> are required.</p>
       </div>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)_320px]">
+      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[180px_minmax(0,1fr)_320px]">
         {/* Step rail */}
-        <nav aria-label="Form sections" className="hidden lg:block">
+        <nav aria-label="Form sections" className="hidden xl:block">
           <ol className="sticky top-24 space-y-1 border-l border-line pl-5">
             {SECTIONS.map((s) => (
               <li key={s.id}>
@@ -196,7 +196,9 @@ export function ServiceCallForm({ customers, sessionEmail, googleEnabled }: Prop
                   <p className="mt-1 text-sm text-steel-300">Load the details from your last service call, then only change what&apos;s different.</p>
                 </div>
               </div>
-              {sessionEmail ? (
+              {staffEmail ? (
+                <span className="rounded-lg bg-signal/15 px-3 py-2 text-sm text-orange-100">Staff mode · {staffEmail}</span>
+              ) : sessionEmail ? (
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="rounded-lg bg-ok/10 px-3 py-2 text-emerald-200"><Icon.Check size={14} className="mr-1 inline" />{sessionEmail}</span>
                   <button type="button" onClick={() => customerSignOut()} className="rounded-lg px-3 py-2 text-steel-300 underline-offset-4 hover:text-white hover:underline">Not you?</button>
@@ -216,7 +218,7 @@ export function ServiceCallForm({ customers, sessionEmail, googleEnabled }: Prop
             </div>
             {loaded && (
               <p className="mt-4 flex items-center gap-2 rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-emerald-100" role="status">
-                <Icon.Check size={16} /> Loaded your details from{" "}
+                <Icon.Check size={16} /> Loaded {staffEmail ? "this customer's" : "your"} saved details from{" "}
                 {new Date(loaded.updatedAt).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Singapore" })}
                 {loaded.submissions > 1 ? ` · ${loaded.submissions} previous requests` : ""}. Anything you change is saved for next time.
               </p>
@@ -224,7 +226,18 @@ export function ServiceCallForm({ customers, sessionEmail, googleEnabled }: Prop
             {sessionEmail && !loaded && (
               <p className="mt-4 text-sm text-steel-400">No saved details yet for this account – they&apos;ll be saved when you submit.</p>
             )}
-            {showCsrLoad && !sessionEmail && (
+            {staffEmail && (
+              <div className="mt-5 grid gap-3 border-t border-pulse/20 pt-5 sm:grid-cols-[1fr_auto]">
+                <p className="text-sm text-steel-300 sm:col-span-2">Logging a phone call? Type the customer&apos;s email to load their saved template, or fill in the form for a new customer.</p>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="rc-email" className="label">Customer&apos;s email</label>
+                  <input id="rc-email" className="field" type="email" value={rcEmail} onChange={(e) => setRcEmail(e.target.value)} autoComplete="off" />
+                </div>
+                <button type="button" onClick={loadByCsr} className="btn-signal self-end" disabled={rcPending}>{rcPending ? "Loading…" : "Load template"}</button>
+                {rcMsg && <p role="alert" className="text-sm text-red-300 sm:col-span-2">{rcMsg}</p>}
+              </div>
+            )}
+            {showCsrLoad && !sessionEmail && !staffEmail && (
               <div className="mt-5 grid gap-3 border-t border-pulse/20 pt-5 sm:grid-cols-[1.3fr_1fr_auto]">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="rc-email" className="label">Email you used before</label>
@@ -486,7 +499,7 @@ export function ServiceCallForm({ customers, sessionEmail, googleEnabled }: Prop
 
 function Card({ id, n, title, hint, children }: { id: string; n: string; title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="panel relative scroll-mt-24 p-6 sm:p-7" aria-labelledby={`${id}-h`}>
+    <section id={id} className="panel relative scroll-mt-24 p-5 sm:p-7" aria-labelledby={`${id}-h`}>
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={`${id}-h`} className="flex items-baseline gap-3 font-display text-xl font-semibold">
           <span className="font-mono text-sm text-pulse">{n}</span>

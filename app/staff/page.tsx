@@ -4,7 +4,7 @@ import { staffPage } from "@/lib/staff-guard";
 import { StaffShell } from "@/components/StaffShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Icon } from "@/components/icons";
-import { dashboardStats, listCalls } from "@/lib/data";
+import { dashboardStats, listCalls, type CallRow } from "@/lib/data";
 import { STATUSES } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Staff dashboard", robots: { index: false } };
@@ -30,11 +30,11 @@ export default async function StaffDashboard({ searchParams }: { searchParams: P
 
   return (
     <StaffShell user={user} active="/staff">
-      <main className="mx-auto flex max-w-[1400px] flex-col gap-6 px-5 py-8 sm:px-8">
+      <main className="mx-auto flex max-w-[1400px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="tag text-navy-700">Service desk</span>
-            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Service calls</h1>
+            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">Service calls</h1>
             <p className="mt-1 text-[15px] text-slate-600">Every form a customer submits lands here instantly.</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -47,7 +47,7 @@ export default async function StaffDashboard({ searchParams }: { searchParams: P
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
           {[
             { k: "Open calls", v: stats.open, c: "text-navy-900", I: Icon.Clock },
             { k: "System down", v: stats.down, c: "text-red-700", I: Icon.Alert },
@@ -55,9 +55,9 @@ export default async function StaffDashboard({ searchParams }: { searchParams: P
             { k: "This month", v: stats.month, c: "text-navy-900", I: Icon.List },
             { k: "Avg. rating", v: stats.rating ?? "–", c: "text-navy-900", I: Icon.Star, suffix: stats.rating ? " / 5" : "" },
           ].map(({ k, v, c, I, suffix }) => (
-            <div key={k} className="scard p-5">
+            <div key={k} className="scard p-4 sm:p-5">
               <div className="flex items-center justify-between text-sm font-medium text-slate-600">{k}<I size={18} className="text-slate-400" /></div>
-              <div className={`mt-2 font-display text-[34px] font-bold leading-none ${c}`}>
+              <div className={`mt-2 font-display text-[28px] font-bold leading-none sm:text-[34px] ${c}`}>
                 {v}<span className="text-base font-medium text-slate-500">{suffix}</span>
               </div>
             </div>
@@ -65,23 +65,25 @@ export default async function StaffDashboard({ searchParams }: { searchParams: P
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <form className="flex min-w-[260px] flex-1 items-center gap-2" role="search">
+          <form className="flex min-w-0 flex-1 basis-72 items-center gap-2" role="search">
             {status && <input type="hidden" name="status" value={status} />}
             <label htmlFor="q" className="sr-only">Search</label>
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Icon.Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input id="q" name="q" defaultValue={search} placeholder="Search CSR No, customer, fault, contact…" className="sfield !pl-10" maxLength={80} />
             </div>
             <button className="min-h-11 rounded-lg bg-navy-900 px-4 font-semibold text-white">Search</button>
           </form>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             {FILTERS.map((f) => (
-              <Link key={f} href={href(f)} aria-pressed={(status || "All") === f} className="schip !min-h-9 !text-[13px]">{f}</Link>
+              <Link key={f} href={href(f)} aria-current={(status || "All") === f ? "page" : undefined} className="schip !min-h-9 shrink-0 whitespace-nowrap !text-[13px]">{f}</Link>
             ))}
           </div>
         </div>
 
-        <div className="scard overflow-hidden">
+        <CallCards calls={calls} fmt={fmt} time={time} />
+
+        <div className="scard hidden overflow-hidden lg:block">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -151,5 +153,41 @@ export default async function StaffDashboard({ searchParams }: { searchParams: P
         </div>
       </main>
     </StaffShell>
+  );
+}
+
+/** Phone & tablet view of the service calls (the table is shown on large screens). */
+function CallCards({ calls, fmt, time }: { calls: CallRow[]; fmt: (d: Date) => string; time: (d: Date) => string }) {
+  if (calls.length === 0) return <div className="scard p-10 text-center text-slate-500 lg:hidden">No service calls to show.</div>;
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 lg:hidden">
+      {calls.map((c) => (
+        <li key={c.id}>
+          <Link href={`/staff/calls/${c.csr_no}`} className="scard flex h-full flex-col gap-3 p-4 transition hover:border-slate-300">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-mono text-[15px] font-semibold text-navy-900">{c.csr_no}</div>
+                <div className="text-xs text-slate-500">{fmt(c.created_at)} · {time(c.created_at)}</div>
+              </div>
+              <StatusBadge status={c.status} />
+            </div>
+            <div className="min-w-0">
+              <div className="truncate font-medium">{c.org_name}</div>
+              <div className="truncate text-sm text-slate-500">{c.contact_person} · {c.contact_phone}</div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{c.fault || c.service_type}</span>
+              <span className="text-slate-400">·</span>
+              <span className="text-slate-600">{c.system}</span>
+              {c.system_down && c.status !== "Completed" && <span className="rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-700">DOWN</span>}
+            </div>
+            <div className="mt-auto flex justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+              <span>{c.urgency.split(" –")[0]}</span>
+              <span>{c.assigned_engineer || "Unassigned"}</span>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

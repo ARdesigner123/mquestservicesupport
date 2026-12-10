@@ -123,3 +123,15 @@ CREATE TABLE IF NOT EXISTS audit_log (
   target  TEXT NOT NULL DEFAULT '',
   detail  TEXT NOT NULL DEFAULT ''
 );
+
+-- Staff who sign in with email + password. Passwords are stored only as
+-- salted scrypt hashes – never in plain text. Add people with: npm run staff:add
+CREATE TABLE IF NOT EXISTS staff_users (
+  email          TEXT PRIMARY KEY,
+  name           TEXT NOT NULL DEFAULT '',
+  password_hash  TEXT NOT NULL,
+  active         BOOLEAN NOT NULL DEFAULT TRUE,
+  last_login_at  TIMESTAMPTZ,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);

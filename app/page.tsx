@@ -4,6 +4,7 @@ import { FlowDiagram } from "@/components/FlowDiagram";
 import { Icon, SYSTEM_ICON } from "@/components/icons";
 import { SYSTEMS } from "@/lib/catalog";
 import { TrackForm } from "@/components/TrackForm";
+import { publicStats } from "@/lib/data";
 
 const SYSTEM_BLURB: Record<string, string> = {
   "Library Gantry": "Entry & exit gantries, RFID security gates",
@@ -15,7 +16,15 @@ const SYSTEM_BLURB: Record<string, string> = {
   Golf: "Golf facility access & systems",
 };
 
-export default function Home() {
+export default async function Home() {
+  // Live numbers straight from the database (no made-up figures).
+  const stats = await publicStats().catch(() => null);
+  const fmtN = (n: number) => n.toLocaleString("en-SG");
+  const figures: [string, string][] = [
+    [String(SYSTEMS.length), "systems supported"],
+    [stats ? fmtN(stats.total) : "–", "service requests logged"],
+    [stats ? fmtN(stats.completed) : "–", "requests completed"],
+  ];
   return (
     <div className="min-h-screen bg-navy-950 text-white">
       <SiteHeader />
@@ -52,16 +61,11 @@ export default function Home() {
                 <Icon.Search size={18} /> Track a request
               </Link>
             </div>
-            <dl className="mt-12 grid max-w-xl grid-cols-3 gap-4 border-t border-white/[0.07] pt-6">
-              {[
-                ["2 min", "to log a request"],
-                ["7", "systems supported"],
-                ["6377 2377", "office hotline"],
-              ].map(([k, v]) => (
-                <div key={v}>
-                  <dt className="sr-only">{v}</dt>
-                  <dd className="font-display text-2xl font-semibold text-white sm:text-[28px]">{k}</dd>
-                  <dd className="mt-1 text-[13px] text-steel-400">{v}</dd>
+            <dl className="mt-10 grid max-w-xl grid-cols-3 gap-3 border-t border-white/[0.07] pt-6 sm:mt-12 sm:gap-4">
+              {figures.map(([k, v]) => (
+                <div key={v} className="flex flex-col">
+                  <dt className="order-2 mt-1 text-[13px] text-steel-400">{v}</dt>
+                  <dd className="order-1 font-display text-2xl font-semibold tabular-nums text-white sm:text-[28px]">{k}</dd>
                 </div>
               ))}
             </dl>
@@ -147,7 +151,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-7xl gap-6 px-5 py-20 sm:px-8 md:grid-cols-3">
           {[
             { I: Icon.Chip, c: "text-pulse border-pulse/30 bg-pulse/10", t: "IoT & smart buildings", d: "Connected controllers, sensors and help points kept online and up to date." },
-            { I: Icon.Flame, c: "text-signal border-signal/30 bg-signal/10", t: "Fire & life safety", d: "Safety-critical faults flagged as urgent so engineers respond first." },
+            { I: Icon.Flame, c: "text-signal border-signal/30 bg-signal/10", t: "Fire & life safety", d: "Mark a fault as an emergency or the system as down, and it is highlighted to engineers on the service desk." },
             { I: Icon.Shield, c: "text-ok border-ok/30 bg-ok/10", t: "Secure by design", d: "HTTPS everywhere, verified sign-in for staff and encrypted customer records." },
           ].map(({ I, c, t, d }) => (
             <div key={t} className="rounded-2xl border border-line bg-navy-900/50 p-7">

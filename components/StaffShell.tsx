@@ -5,7 +5,8 @@ import { staffSignOut } from "@/app/actions/staff";
 
 const NAV = [
   { href: "/staff", label: "Service calls", I: Icon.List },
-  { href: "/staff/customers", label: "Customers", I: Icon.Building },
+  { href: "/staff/templates", label: "Customer templates", I: Icon.History },
+  { href: "/staff/customers", label: "Customer list", I: Icon.Building },
 ];
 
 export function StaffShell({ user, active, children }: { user: { email: string; name: string }; active: string; children: React.ReactNode }) {
@@ -17,7 +18,7 @@ export function StaffShell({ user, active, children }: { user: { email: string; 
             <Link href="/staff" className="block rounded-lg lg:mb-8"><Logo sub="Staff portal" /></Link>
             <form action={staffSignOut} className="lg:hidden"><button className="rounded-lg p-2 text-steel-300 hover:text-white" aria-label="Sign out"><Icon.Logout /></button></form>
           </div>
-          <nav aria-label="Staff" className="flex gap-1 overflow-x-auto lg:flex-col">
+          <nav aria-label="Staff" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:px-0">
             {NAV.map(({ href, label, I }) => (
               <Link key={href} href={href} aria-current={active === href ? "page" : undefined}
                 className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition ${active === href ? "bg-white/10 font-semibold text-white" : "text-steel-300 hover:bg-white/5 hover:text-white"}`}>
