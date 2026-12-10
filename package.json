@@ -11,7 +11,7 @@
     "db:setup": "node scripts/db-setup.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "fflate": "^0.8.4",
