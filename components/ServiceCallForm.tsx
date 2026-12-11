@@ -8,7 +8,7 @@ import { CONTACT_METHODS, EQUIPMENT, SERVICE_TYPES, SYSTEMS, URGENCY, faultsFor 
 import type { PublicCustomer } from "@/lib/data";
 import { Icon, SYSTEM_ICON } from "./icons";
 
-type Props = { customers: PublicCustomer[]; sessionEmail: string | null; staffEmail?: string | null; googleEnabled: boolean };
+type Props = { customers: PublicCustomer[]; sessionEmail: string | null; staffEmail?: string | null; googleEnabled: boolean; initialCsr?: string };
 
 const OTHER = -1;
 const TYPE_ICON = { wrench: Icon.Wrench, plug: Icon.Plug, gauge: Icon.Gauge, spark: Icon.Spark } as const;
@@ -21,7 +21,7 @@ const SECTIONS = [
   { id: "s-submit", n: "04", t: "Review & send" },
 ];
 
-export function ServiceCallForm({ customers, sessionEmail, staffEmail = null, googleEnabled }: Props) {
+export function ServiceCallForm({ customers, sessionEmail, staffEmail = null, googleEnabled, initialCsr = "" }: Props) {
   const [email, setEmail] = useState(sessionEmail ?? "");
   const [contactMethod, setContactMethod] = useState<string>("Phone");
   const [customerId, setCustomerId] = useState<number | null>(null);
@@ -51,14 +51,14 @@ export function ServiceCallForm({ customers, sessionEmail, staffEmail = null, go
   const [website, setWebsite] = useState(""); // honeypot
 
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ csr: string; emailed: boolean } | null>(null);
   const [loaded, setLoaded] = useState<Template | null>(null);
   const [pending, start] = useTransition();
 
   // Returning customer (no Google)
-  const [showCsrLoad, setShowCsrLoad] = useState(false);
+  const [showCsrLoad, setShowCsrLoad] = useState(!!initialCsr);
   const [rcEmail, setRcEmail] = useState("");
-  const [rcCsr, setRcCsr] = useState("");
+  const [rcCsr, setRcCsr] = useState(initialCsr);
   const [rcMsg, setRcMsg] = useState("");
   const [rcPending, startRc] = useTransition();
 
@@ -148,7 +148,7 @@ export function ServiceCallForm({ customers, sessionEmail, staffEmail = null, go
         urgency, remarks, website, consent: consent as true,
       });
       if (r.ok) {
-        setDone(r.csr);
+        setDone({ csr: r.csr, emailed: r.emailed });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         setError({ message: r.error, field: r.field });
@@ -157,7 +157,7 @@ export function ServiceCallForm({ customers, sessionEmail, staffEmail = null, go
     });
   }
 
-  if (done) return <Success csr={done} email={email} />;
+  if (done) return <Success csr={done.csr} emailed={done.emailed} email={email} />;
 
   const errFor = (f: string) => (error?.field === f ? error.message : "");
 
@@ -211,7 +211,7 @@ export function ServiceCallForm({ customers, sessionEmail, staffEmail = null, go
                     </button>
                   )}
                   <button type="button" onClick={() => setShowCsrLoad((v) => !v)} aria-expanded={showCsrLoad} className="btn-ghost !py-2.5 text-[15px]">
-                    Use my last CSR No
+                    Use my email &amp; CSR No
                   </button>
                 </div>
               )}
@@ -524,7 +524,7 @@ function Field({ id, label, required, error, className = "", children }: { id: s
   );
 }
 
-function Success({ csr, email }: { csr: string; email: string }) {
+function Success({ csr, email, emailed }: { csr: string; email: string; emailed: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="relative mx-auto max-w-2xl px-5 py-20 sm:px-8">
@@ -541,8 +541,17 @@ function Success({ csr, email }: { csr: string; email: string }) {
               {copied ? <Icon.Check size={18} /> : <Icon.Copy size={18} />}
             </button>
           </div>
-          <p className="mt-6 text-sm text-steel-400">
-            Your details for <b className="text-steel-200">{email}</b> are saved, so next time you can load them with this CSR number.
+          {emailed ? (
+            <p className="mx-auto mt-6 flex max-w-md items-start justify-center gap-2 rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-emerald-100">
+              <Icon.Mail size={16} className="mt-0.5 shrink-0" /> <span>We&apos;ve emailed this CSR number to <b className="break-all">{email}</b>. Check your spam folder if you don&apos;t see it.</span>
+            </p>
+          ) : (
+            <p className="mx-auto mt-6 max-w-md rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-amber-100">
+              Please write down or copy this CSR number – we couldn&apos;t email it to you right now.
+            </p>
+          )}
+          <p className="mx-auto mt-4 max-w-md text-sm text-steel-400">
+            Next time, choose <b className="text-steel-200">&ldquo;Use my email &amp; CSR No&rdquo;</b> and enter <b className="break-all text-steel-200">{email}</b> with this CSR number – your details will be filled in for you.
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-3 border-t border-line p-6">

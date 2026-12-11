@@ -5,6 +5,7 @@ import { staffPage } from "@/lib/staff-guard";
 import { StaffShell } from "@/components/StaffShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { CallUpdater } from "@/components/staff/CallUpdater";
+import { NotifyStatus } from "@/components/staff/NotifyStatus";
 import { ReportForm } from "@/components/staff/ReportForm";
 import { Icon } from "@/components/icons";
 import { getCall, getReport } from "@/lib/data";
@@ -65,6 +66,10 @@ export default async function CallPage({ params }: { params: Promise<{ csr: stri
         <div className="mt-6 grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
           <div className="space-y-6">
             <CallUpdater key={`${call.status}|${call.assigned_engineer}`} csr={call.csr_no} status={call.status} engineer={call.assigned_engineer} />
+            <NotifyStatus csr={call.csr_no} items={[
+              { channel: "email", label: `CSR email to ${call.email}`, status: call.email_status ?? "", sentAt: call.email_sent_at?.toISOString() ?? null },
+              { channel: "whatsapp", label: "WhatsApp group alert", status: call.whatsapp_status ?? "", sentAt: call.whatsapp_sent_at?.toISOString() ?? null },
+            ]} />
             <section className="scard p-6">
               <h2 className="font-display text-lg font-semibold">From the customer</h2>
               <dl className="mt-4 space-y-3 text-sm">

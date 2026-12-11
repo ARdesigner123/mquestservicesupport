@@ -66,12 +66,43 @@ Staff access is controlled by `STAFF_EMAILS` (comma separated) and/or `STAFF_DOM
 
 ---
 
+## Notifications when a customer submits
+
+As soon as a service call is saved, two messages are sent (in parallel, 8-second time limit each):
+
+1. **Email to the customer** with their CSR number, a summary, a *Track this request* button and how to reuse their details next time.
+2. **WhatsApp message to the technical-support group** with the CSR, customer, organisation, contact, the problem they selected, what they wrote, urgency / system-down, suggested parts to bring and a link to the call in the staff portal. Urgent calls (emergency or system down) start with 🚨 URGENT.
+
+If either is not set up, or fails, **the request is still saved**. The result is shown on the call page in the staff portal (*Notifications*), where staff can press **Send** / **Send again**, and it is included in the Excel export.
+
+### Set up the email (Gmail, free)
+
+1. Use a Gmail account for the service desk (ideally a shared one, not personal).
+2. Turn on **2-Step Verification**: Google Account → Security.
+3. Create an **App password**: Google Account → Security → 2-Step Verification → *App passwords* → name it "MQuest website" → copy the 16 letters.
+4. In Vercel → Settings → Environment Variables add:
+   `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=<the gmail address>`, `SMTP_PASS=<the 16-letter app password>`,
+   `MAIL_FROM=MQuest Service Support <the gmail address>`, `SITE_URL=https://<your-site>.vercel.app`.
+5. Redeploy. Gmail allows about 500 emails a day. A company mailbox (Microsoft 365: `smtp.office365.com`, port `587`) works the same way.
+
+### Set up the WhatsApp group alert (WhatsMate)
+
+1. Sign up at <https://www.whatsmate.net> and follow their steps to connect a WhatsApp number to the gateway (a spare phone/number is best).
+2. **Add that WhatsApp number to the technical-support group.**
+3. In your WhatsMate dashboard, copy the **Instance ID**, **Client ID** and **Client Secret**.
+4. In Vercel add: `WHATSMATE_INSTANCE_ID`, `WHATSMATE_CLIENT_ID`, `WHATSMATE_CLIENT_SECRET`,
+   `WHATSMATE_GROUP_NAME` (the group's name exactly as it appears in WhatsApp) and
+   `WHATSMATE_GROUP_ADMIN` (the group creator's number with country code, digits only, e.g. `6591234567`).
+5. Redeploy, submit a test request and check the group. If it doesn't arrive, open the call in the staff portal: *Notifications* shows the error WhatsMate returned.
+
+The app calls `POST https://api.whatsmate.net/v3/whatsapp/group/text/message/{INSTANCE_ID}` with the `X-WM-CLIENT-ID` / `X-WM-CLIENT-SECRET` headers and a JSON body `{ group_name, group_admin, message }`. If your WhatsMate dashboard shows a different address, set `WHATSMATE_API_BASE`.
+
 ## How "Submitted before?" works
 
 Every time a customer submits, their contact details, organisation, last system/equipment/location are saved (or updated) in `customer_profiles`, keyed by email. Next time they can reload them by:
 
 - **Continue with Google** – the email is verified by Google, details load automatically; or
-- **Use my last CSR No** – type the email **plus** one of their previous CSR numbers.
+- **Use my email & CSR No** – type the email **plus** one of their previous CSR numbers (the CSR number is emailed to them; the link in that email fills in the CSR for them).
 
 Asking for proof stops a stranger from typing someone else's email to see their details. Whatever the customer changes is saved again on submit.
 
@@ -102,7 +133,7 @@ Asking for proof stops a stranger from typing someone else's email to see their 
 
 ## Possible next steps
 
-- Email the CSR number / PDF report to the customer (e.g. Resend free tier).
+- Email the signed Post-Service Report as a PDF to the customer.
 - Photo/video uploads (e.g. Vercel Blob).
 - Nightly backup to Google Sheets.
 

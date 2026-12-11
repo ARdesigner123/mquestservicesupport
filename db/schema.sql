@@ -135,3 +135,10 @@ CREATE TABLE IF NOT EXISTS staff_users (
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Notification results for each service call (CSR email to the customer, WhatsApp group alert).
+-- status: '' = not tried, 'sent', 'skipped' (not configured) or 'failed: <reason>'
+ALTER TABLE service_calls ADD COLUMN IF NOT EXISTS email_status     TEXT NOT NULL DEFAULT '';
+ALTER TABLE service_calls ADD COLUMN IF NOT EXISTS email_sent_at    TIMESTAMPTZ;
+ALTER TABLE service_calls ADD COLUMN IF NOT EXISTS whatsapp_status  TEXT NOT NULL DEFAULT '';
+ALTER TABLE service_calls ADD COLUMN IF NOT EXISTS whatsapp_sent_at TIMESTAMPTZ;

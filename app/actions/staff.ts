@@ -6,6 +6,7 @@ import { q, pool } from "@/lib/db";
 import { audit, clean } from "@/lib/security";
 import { updateCallSchema, reportSchema, firstError, type ReportInput } from "@/lib/validation";
 import { z } from "zod";
+import { sendCsrEmail, sendWhatsAppGroup, siteUrl, type CallForNotify } from "@/lib/notify";
 
 export async function updateCall(input: { csr: string; status: string; engineer: string }) {
   const user = await requireStaff();
@@ -119,4 +120,17 @@ export async function saveCustomer(input: z.input<typeof customerSchema>) {
 
 export async function staffSignOut() {
   await signOut({ redirectTo: "/" });
+}
+
+/** Staff: send the CSR email or the WhatsApp group alert again for one call. */
+export async function resendNotification(csr: string, channel: "email" | "whatsapp") {
+  const user = await requireStaff();
+  if (!/^\d{6}-\d{1,5}$/.test(csr) || (channel !== "email" && channel !== "whatsapp")) return { ok: false as const, error: "Invalid request" };
+  const rows = await q<CallForNotify>(`SELECT * FROM service_calls WHERE csr_no = $1`, [csr]);
+  if (!rows[0]) return { ok: false as const, error: "Service call not found" };
+  const site = await siteUrl();
+  const status = channel === "email" ? await sendCsrEmail(rows[0], site) : await sendWhatsAppGroup(rows[0], site);
+  await audit(user.email, `resend_${channel}`, csr, status);
+  revalidatePath(`/staff/calls/${csr}`);
+  return status === "sent" ? { ok: true as const } : { ok: false as const, error: status === "skipped" ? "Not set up yet – add the settings in Vercel (see README)." : status };
 }

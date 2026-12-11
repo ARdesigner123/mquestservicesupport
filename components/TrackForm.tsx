@@ -83,6 +83,9 @@ export function TrackForm({ compact = false, initialCsr = "" }: { compact?: bool
             {result.engineer && <div><dt className="inline text-steel-400">Engineer: </dt><dd className="inline text-white">{result.engineer}</dd></div>}
             <div><dt className="inline text-steel-400">Last update: </dt><dd className="inline">{fmt(result.updatedAt)}</dd></div>
           </dl>
+          <a href={`/service-call?csr=${encodeURIComponent(result.csr)}`} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg border border-pulse/40 px-4 text-sm font-semibold text-pulse transition hover:bg-pulse/10">
+            <Icon.History size={16} /> New request using these details
+          </a>
         </div>
       )}
     </div>

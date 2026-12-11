@@ -69,6 +69,7 @@ export type CallRow = {
   system: string; equipment: string; fault: string; description: string; problem_started: string; equipment_location: string;
   system_down: boolean; install_date: string; install_details: string; feature_request: string; feature_reason: string;
   urgency: string; remarks: string; status: string; assigned_engineer: string; created_at: Date; updated_at: Date;
+  email_status?: string; email_sent_at?: Date | null; whatsapp_status?: string; whatsapp_sent_at?: Date | null;
   contract_type?: string | null; response_hours?: number | null;
   report_outcome?: string | null; report_rating?: number | null; report_draft?: boolean | null;
 };

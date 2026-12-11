@@ -18,12 +18,12 @@ export async function GET() {
     name: "Service Calls",
     header: ["CSR No", "Reported", "Status", "Engineer", "Organisation", "Address", "Site", "Department", "Contact Person", "Contact Number",
       "Email", "Preferred Contact", "Service Type", "System", "Equipment", "Problem", "Description", "Problem Started", "Equipment Location",
-      "System Down", "Install Date", "Install Details", "Feature Request", "Feature Reason", "Urgency", "Remarks", "Last Updated"],
-    widths: [12, 20, 16, 12, 36, 40, 26, 20, 20, 16, 30, 12, 20, 16, 14, 22, 40, 18, 24, 10, 14, 30, 30, 30, 18, 30, 20],
+      "System Down", "Install Date", "Install Details", "Feature Request", "Feature Reason", "Urgency", "Remarks", "Last Updated", "CSR Email", "WhatsApp Alert"],
+    widths: [12, 20, 16, 12, 36, 40, 26, 20, 20, 16, 30, 12, 20, 16, 14, 22, 40, 18, 24, 10, 14, 30, 30, 30, 18, 30, 20, 14, 14],
     rows: rows.map((r) => [r.csr_no, sg(r.created_at), r.status, r.assigned_engineer, r.org_name, r.address, r.site, r.department, r.contact_person,
       r.contact_phone, r.email, r.contact_method, r.service_type, r.system, r.equipment, r.fault, r.description, r.problem_started.replace("T", " "),
       r.equipment_location, r.system_down ? "Yes" : "No", r.install_date, r.install_details, r.feature_request, r.feature_reason, r.urgency,
-      r.remarks, sg(r.updated_at)]),
+      r.remarks, sg(r.updated_at), (r.email_status || "").split(":")[0], (r.whatsapp_status || "").split(":")[0]]),
   };
   const reports = {
     name: "Post-Service Reports",

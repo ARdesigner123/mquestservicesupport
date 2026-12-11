@@ -3,6 +3,7 @@
 import { auth, currentUser } from "@/auth";
 import { q, pool } from "@/lib/db";
 import { rateLimit, clientIp, clean } from "@/lib/security";
+import { notifyNewCall } from "@/lib/notify";
 import { serviceCallSchema, trackSchema, firstError, csrRe, type ServiceCallInput } from "@/lib/validation";
 
 export type Template = {
@@ -77,9 +78,13 @@ function sgPeriod(d = new Date()) {
   return `${parts.find((p) => p.type === "year")!.value}${parts.find((p) => p.type === "month")!.value}`;
 }
 
-export async function submitServiceCall(input: ServiceCallInput): Promise<{ ok: true; csr: string } | { ok: false; error: string; field?: string }> {
+export type SubmitResult =
+  | { ok: true; csr: string; emailed: boolean }
+  | { ok: false; error: string; field?: string };
+
+export async function submitServiceCall(input: ServiceCallInput): Promise<SubmitResult> {
   if (input && typeof input === "object" && (input as { website?: string }).website) {
-    return { ok: true, csr: "000000-0" }; // honeypot hit: pretend success, store nothing
+    return { ok: true, csr: "000000-0", emailed: false }; // honeypot hit: pretend success, store nothing
   }
   const ip = await clientIp();
   if (!(await rateLimit("submit", ip, 6, 10 * 60))) return { ok: false, error: "Too many requests from your network. Please wait a few minutes or call 6377 2377." };
@@ -100,6 +105,7 @@ export async function submitServiceCall(input: ServiceCallInput): Promise<{ ok: 
 
   const period = sgPeriod();
   const client = await pool().connect();
+  let csr = "";
   try {
     await client.query("BEGIN");
     const n = await client.query<{ last_no: number }>(
@@ -107,7 +113,7 @@ export async function submitServiceCall(input: ServiceCallInput): Promise<{ ok: 
        ON CONFLICT (period) DO UPDATE SET last_no = csr_counters.last_no + 1 RETURNING last_no`,
       [period],
     );
-    const csr = `${period}-${n.rows[0].last_no}`;
+    csr = `${period}-${n.rows[0].last_no}`;
     await client.query(
       `INSERT INTO service_calls (csr_no, email, signed_in_google, customer_id, org_name, address, site, department, contact_person, contact_phone,
          contact_method, service_type, system, equipment, fault, description, problem_started, equipment_location, system_down,
@@ -130,7 +136,6 @@ export async function submitServiceCall(input: ServiceCallInput): Promise<{ ok: 
         v.system, v.equipment, s(v.equipmentLocation)],
     );
     await client.query("COMMIT");
-    return { ok: true, csr };
   } catch (e) {
     await client.query("ROLLBACK");
     console.error("submitServiceCall failed", e);
@@ -138,6 +143,17 @@ export async function submitServiceCall(input: ServiceCallInput): Promise<{ ok: 
   } finally {
     client.release();
   }
+
+  // The request is saved. Now email the CSR to the customer and alert the WhatsApp group.
+  // A failure here never loses the request: it is recorded and staff can resend from the staff portal.
+  let emailed = false;
+  try {
+    const n = await notifyNewCall(csr);
+    emailed = n.email === "sent";
+  } catch (e) {
+    console.error("notifyNewCall failed", csr, e);
+  }
+  return { ok: true, csr, emailed };
 }
 
 export type TrackResult = {
